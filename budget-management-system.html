@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>IQRA Technologies - Budget Management System</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css" rel="stylesheet"
+          integrity="sha384-EVSTQN3/azprG1Anm3QDgpJLIm9Nao0Yz1ztcQTwFspd3yD65VohhpuuCOmLASjC" crossorigin="anonymous" />
+    <style>
+        body {
+            background-color: #f8f9fa;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+        }
+
+        .page-wrapper {
+            margin-top: 36px;
+            margin-bottom: 36px;
+        }
+
+        .card-form {
+            padding: 1rem;
+            border-radius: 10px;
+            box-shadow: 0 6px 18px rgba(34, 41, 47, 0.06);
+            height: 100%;
+        }
+
+        label.col-form-label {
+            font-weight: 600;
+        }
+
+        .muted-small {
+            font-size: 0.85rem;
+            color: #6c757d;
+        }
+
+        .table-card {
+            height: 100%;
+        }
+
+        .btn-small {
+            padding: 0.35rem 0.7rem;
+            font-size: 0.85rem;
+        }
+
+        .form-actions {
+            display: flex;
+            gap: 0.5rem;
+            justify-content: flex-end;
+            align-items: center;
+        }
+
+        @media (max-width: 767.98px) {
+            .form-actions {
+                flex-direction: column;
+                align-items: stretch;
+            }
+        }
+
+        .error {
+            color: #c0392b;
+            font-weight: 600;
+        }
+    </style>
+</head>
+
+<body>
+<div class="container page-wrapper">
+    <div class="row g-3">
+        <div class="col-lg-5 col-md-6">
+            <div class="card card-form">
+                <h5 class="mb-3">Create Budget Entry</h5>
+                <form id="budgetform" class="row g-3">
+                    <div class="col-12">
+                        <span id="formError" class="error"></span>
+                    </div>
+
+                    <div class="col-12">
+                        <label class="col-form-label" for="subject">Subject</label>
+                        <input class="form-control" type="text" name="subject" id="subject" required />
+                    </div>
+
+                    <div class="col-12">
+                        <label class="col-form-label" for="budget">Budget</label>
+                        <select name="budget" id="budget" class="form-select" aria-label="Select budget">
+                            <option value="0" selected>-- select budget --</option>
+                            <option value="budget1">Budget 1</option>
+                            <option value="budget2">Budget 2</option>
+                        </select>
+                    </div>
+
+                    <div class="col-12">
+                        <label class="col-form-label" for="budgetamt">Budget Amt</label>
+                        <input class="form-control" type="text" name="budgetamt" id="budgetamt" required readonly />
+                    </div>
+
+                    <div class="col-12">
+                        <label class="col-form-label" for="remaining">Remaining Budget</label>
+                        <input class="form-control" type="text" id="remaining" readonly />
+                    </div>
+
+                    <div class="col-12">
+                        <label class="col-form-label" for="amount">Amount</label>
+                        <input class="form-control" type="number" min="0" step="0.01" name="amount" id="amount" required />
+                    </div>
+
+                    <div class="col-12">
+                        <label class="col-form-label" for="balance">Balance</label>
+                        <input class="form-control" type="text" name="balance" id="balance" readonly />
+                    </div>
+
+                    <div class="col-12 form-actions">
+                        <button type="submit" class="btn btn-success btn-small">Submit</button>
+                        <button type="reset" class="btn btn-outline-secondary btn-small" id="resetBtn">Reset</button>
+                    </div>
+                </form>
+
+                <div class="mt-3 muted-small">Tip: choose a budget to auto-fill amount and remaining.</div>
+            </div>
+        </div>
+
+        <div class="col-lg-7 col-md-6">
+            <div class="card table-card p-3">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h5 class="m-0">Budgets</h5>
+                    <div class="muted-small">No. Budgets: <strong id="nfe">0</strong></div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-sm table-striped align-middle" id="viewtable">
+                        <thead class="table-light">
+                        <tr>
+                            <th>Subject</th>
+                            <th>Budget</th>
+                            <th class="text-end">Amount</th>
+                            <th class="text-end">Balance</th>
+                            <th>Action</th>
+                        </tr>
+                        </thead>
+                        <tbody id="tableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+
+    const STORAGE_KEY = 'budget_entries';
+
+    const budgetSelect = document.getElementById('budget');
+    const amountEl = document.getElementById('amount');
+    const balanceEl = document.getElementById('balance');
+    const form = document.getElementById('budgetform');
+    const tableBody = document.getElementById('tableBody');
+    const nfe = document.getElementById('nfe');
+    const formError = document.getElementById('formError');
+    const resetBtn = document.getElementById('resetBtn');
+
+    const BUDGETS = {
+        budget1: 1000.00,
+        budget2: 2000.00
+    };
+
+    function getEntries() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return [];
+            const parsed = JSON.parse(raw);
+            return Array.isArray(parsed) ? parsed : [];
+        } catch (e) {
+            console.error('Failed to parse entries', e);
+            return [];
+        }
+    }
+
+    function saveEntries(entries) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+    }
+
+    function formatMoney(n) {
+        return Number(n).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    }
+
+    function setBudgetValues(key) {
+        if (!key || key === '0') {
+            document.getElementById('budgetamt').value = '';
+            document.getElementById('remaining').value = '';
+            return;
+        }
+        const val = BUDGETS[key] ?? 0;
+        document.getElementById('budgetamt').value = formatMoney(val);
+        document.getElementById('remaining').value = formatMoney(val);
+    }
+
+    budgetSelect.addEventListener('change', () => {
+        setBudgetValues(budgetSelect.value);
+        balanceEl.value = '';
+        amountEl.value = '';
+    });
+
+    amountEl.addEventListener('input', () => {
+        const budgetAmt = parseFloat((document.getElementById('budgetamt').value || '').replace(/,/g, '')) || 0;
+        const amt = parseFloat(amountEl.value) || 0;
+        const bal = budgetAmt - amt;
+        balanceEl.value = isNaN(bal) ? '' : bal.toFixed(2);
+    });
+
+    function renderTable() {
+        const entries = getEntries();
+        tableBody.innerHTML = '';
+        entries.forEach(entry => {
+            const tr = document.createElement('tr');
+            tr.dataset.id = entry.id;
+            tr.innerHTML = `
+                <td>${entry.subject}</td>
+                <td>${entry.budgetLabel}</td>
+                <td class="text-end">${formatMoney(entry.amount)}</td>
+                <td class="text-end">${formatMoney(entry.balance)}</td>
+                <td><button class="btn btn-sm btn-danger delete-btn">Delete</button></td>
+            `;
+            tableBody.appendChild(tr);
+        });
+        nfe.textContent = String(entries.length);
+    }
+
+    form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        formError.textContent = '';
+
+        const subject = document.getElementById('subject').value.trim();
+        const budgetKey = budgetSelect.value;
+        const amtRaw = amountEl.value;
+        const balRaw = balanceEl.value;
+
+        const amt = parseFloat(amtRaw);
+        const bal = parseFloat(balRaw);
+
+        if (!subject) {
+            formError.textContent = 'Subject is required.';
+            return;
+        }
+        if (!budgetKey || budgetKey === '0') {
+            formError.textContent = 'Please select a budget.';
+            return;
+        }
+        if (isNaN(amt) || amt <= 0) {
+            formError.textContent = 'Please enter a valid amount.';
+            return;
+        }
+
+        const budgetLabel = budgetSelect.options[budgetSelect.selectedIndex].text || budgetKey;
+
+        const newEntry = {
+            id: Date.now().toString(36) + '-' + Math.floor(Math.random() * 10000),
+            subject,
+            budgetKey,
+            budgetLabel,
+            amount: Number(amt.toFixed(2)),
+            balance: Number((isNaN(bal) ? (BUDGETS[budgetKey] || 0) - amt : bal).toFixed(2))
+        };
+
+        const entries = getEntries();
+        entries.push(newEntry);
+        saveEntries(entries);
+
+        form.reset();
+        document.getElementById('budgetamt').value = '';
+        document.getElementById('remaining').value = '';
+        balanceEl.value = '';
+        renderTable();
+    });
+
+    tableBody.addEventListener('click', (e) => {
+        const btn = e.target.closest('.delete-btn');
+        if (!btn) return;
+        const tr = btn.closest('tr');
+        if (!tr) return;
+        const id = tr.dataset.id;
+        if (!id) return;
+
+        const entries = getEntries();
+        const filtered = entries.filter(en => en.id !== id);
+        saveEntries(filtered);
+
+        tr.remove();
+        nfe.textContent = String(filtered.length);
+    });
+
+    resetBtn.addEventListener('click', () => {
+        formError.textContent = '';
+        document.getElementById('budgetamt').value = '';
+        document.getElementById('remaining').value = '';
+        balanceEl.value = '';
+    });
+
+
+    window.addEventListener('DOMContentLoaded', () => {
+        renderTable();
+    });
+
+
+</script>
+</body>
+
+</html>

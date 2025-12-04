@@ -1,0 +1,250 @@
+<!-- language: html -->
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.2/dist/css/bootstrap.min.css" rel="stylesheet"
+          integrity="sha384-Zenh87qX5JnK2Jl0vWa8Ck2rdkQ2Bzep5IDxbcnCeuOxjzrPF/et3URy9Bv1WTRi" crossorigin="anonymous">
+    <title>Customer Insertion</title>
+    <style>
+        body {
+            background: #f8f9fa;
+            padding: 1.5rem;
+        }
+
+        .card {
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+        }
+
+        .table-responsive {
+            margin-top: 0.5rem;
+        }
+
+        .form-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 0.5rem;
+        }
+
+        @media (max-width: 767.98px) {
+            .form-actions {
+                justify-content: stretch;
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+
+
+
+<div class="container">
+    <div class="row g-3">
+
+        <h4 style="text-align: center; margin: 50px">IQRA Technologies - Customer Entry</h4>
+
+        <div class="col-lg-4 col-md-6">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Customer Form</h5>
+                    <form name="myF" >
+                        <div class="mb-3">
+                            <label for="name" class="form-label">Name</label>
+                            <input class="form-control" type="text" name="name" id="name" required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="email" class="form-label">Email</label>
+                            <input class="form-control" type="email" name="email" id="email" required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="csType" class="form-label">Customer Type</label>
+                            <select class="form-select" name="csType" id="csType" onchange="changCT()">
+                                <option value=""></option>
+                                <option value="existing">Existing</option>
+                                <option value="new">New</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3" id="amt">
+                            <label for="amount" class="form-label" id="amtL">Amount</label>
+                            <input class="form-control" type="text" name="amount" id="amount">
+                        </div>
+
+                        <div class="form-actions">
+                            <button type="button" class="btn btn-success" onclick="submitForm()">Submit</button>
+                            <button type="reset" class="btn btn-outline-secondary">Reset</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4 col-md-6">
+            <div class="card h-100">
+                <div class="card-body d-flex flex-column">
+                    <h5 class="card-title">Existing Customers</h5>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-striped" id="existingTable">
+                            <thead>
+                            <tr>
+                                <th scope="col">Name</th>
+                                <th scope="col">Email</th>
+                                <th scope="col">Amount</th>
+                                <th scope="col">Action</th>
+                            </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                    <div class="mt-auto text-muted small">Total: <span id="existingCount">0</span></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4 col-md-12">
+            <div class="card h-100">
+                <div class="card-body d-flex flex-column">
+                    <h5 class="card-title">New Customers</h5>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-striped" id="newTable">
+                            <thead>
+                            <tr>
+                                <th scope="col">Name</th>
+                                <th scope="col">Email</th>
+                                <th scope="col">Action</th>
+                            </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                    <div class="mt-auto text-muted small">Total: <span id="newCount">0</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+
+    window.onload = () => {
+        loadCustomers()
+    }
+
+    function changCT() {
+        const sel = document.getElementById('csType');
+        const amtRow = document.getElementById('amt');
+        if (!sel || !amtRow) return;
+        if (sel.value === 'existing') amtRow.style.display = '';
+        else amtRow.style.display = 'none';
+    }
+
+    function validateForm() {
+
+        // validate email format
+        let email = document.getElementById('email').value;
+        let ammount = document.getElementById('amount').value;
+
+        const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailPattern.test(email)) {
+            alert('Please enter a valid email address.');
+            return false;
+        }
+
+        ammount = parseInt(ammount, 10 );
+        if (isNaN(ammount) || ammount < 0) {
+            alert('Please enter a valid amount.');
+            return false;
+        }
+
+        console.log("Form Validated With JS");
+        return true;
+
+    }
+    function submitForm() {
+
+        if (!validateForm()) {
+            return;
+        }
+
+        const name = document.getElementById('name').value;
+        const email = document.getElementById('email').value;
+        const csType = document.getElementById('csType').value;
+        const amount = document.getElementById('amount').value;
+
+        const localstorageKey = csType === 'existing' ? 'existingCustomers' : 'newCustomers';
+
+        const customerData = {
+            name: name,
+            email: email,
+            amount: csType === 'existing' ? amount : null
+        }
+
+        let customers = JSON.parse(localStorage.getItem(localstorageKey)) || [];
+        customers.push(customerData);
+        localStorage.setItem(localstorageKey, JSON.stringify(customers));
+
+        loadCustomers();
+
+
+    }
+
+
+    function loadCustomers() {
+        const existingCustomers = JSON.parse(localStorage.getItem('existingCustomers')) || [];
+        const newCustomers = JSON.parse(localStorage.getItem('newCustomers')) || [];
+
+        const existingTableBody = document.querySelector('#existingTable tbody');
+        const newTableBody = document.querySelector('#newTable tbody');
+
+        existingTableBody.innerHTML = '';
+        newTableBody.innerHTML = '';
+
+        existingCustomers.forEach((customer, index) => {
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td>${customer.name}</td>
+                <td>${customer.email}</td>
+                <td>${customer.amount}</td>
+                <td><button class="btn btn-sm btn-danger" onclick="deleteCustomer('existingCustomers', ${index})">Delete</button></td>
+            `;
+            existingTableBody.appendChild(row);
+        });
+
+        newCustomers.forEach((customer, index) => {
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td>${customer.name}</td>
+                <td>${customer.email}</td>
+                <td><button class="btn btn-sm btn-danger" onclick="deleteCustomer('newCustomers', ${index})">Delete</button></td>
+            `;
+            newTableBody.appendChild(row);
+        });
+
+        document.getElementById('existingCount').textContent = existingCustomers.length;
+        document.getElementById('newCount').textContent = newCustomers.length;
+    }
+
+
+    function deleteCustomer(type , customer) {
+
+        let customers = JSON.parse(localStorage.getItem(type)) || [];
+        customers.splice(customer, 1);
+        localStorage.setItem(type, JSON.stringify(customers));
+        loadCustomers();
+
+
+    }
+
+
+
+</script>
+</body>
+
+</html>
