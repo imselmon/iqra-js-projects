@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employee Database Management System</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f4;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 20px auto;
+            padding: 20px;
+            background-color: #fff;
+            border-radius: 5px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+
+        h2, h3 {
+            text-align: center;
+        }
+
+        #formContainer, #searchContainer {
+            margin-bottom: 20px;
+        }
+
+        #employeeForm input[type="text"],
+        #employeeForm input[type="number"],
+        #employeeForm input[type="email"],
+        #employeeForm input[type="text"] {
+            width: calc(25% - 10px);
+            padding: 10px;
+            margin-right: 10px;
+            font-size: 16px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            box-sizing: border-box;
+        }
+
+        #employeeForm .input-group {
+            display: flex;
+            flex-wrap: wrap;
+        }
+
+        button {
+
+            padding: 10px 20px;
+            font-size: 16px;
+            background-color: #2b3d68;
+            color: #fff;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        button:hover {
+            background-color: #1c2850;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+
+        th {
+            background-color: #f2f2f2;
+        }
+
+        #employeeTableBody td:last-child {
+            white-space: nowrap;
+        }
+
+        #employeeTableBody button {
+            margin-right: 5px;
+        }
+
+        .btn1{
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Employee Database Management System</h2>
+    <div id="formContainer">
+        <h3>Add Employee</h3>
+        <form id="employeeForm">
+            <div class="input-group">
+                <input type="text" id="name" placeholder="Name" required>
+                <input type="number" id="age" placeholder="Age" required>
+                <input type="email" id="email" placeholder="Email" required>
+                <input type="text" id="department" placeholder="Department" required>
+                <button type="submit" class="btn1">Add Employee</button>
+            </div>
+        </form>
+    </div>
+    <div id="searchContainer" >
+        <h3>Search Employees</h3>
+        <input onchange="searchEmployees()" type="text" id="searchInput" placeholder="Search by Name or Department">
+    </div>
+    <div id="employeeList">
+        <h3>Employee List</h3>
+        <table>
+            <thead>
+            <tr>
+                <th>Name</th>
+                <th>Age</th>
+                <th>Email</th>
+                <th>Department</th>
+                <th>Action</th>
+            </tr>
+            </thead>
+            <tbody id="employeeTableBody">
+            <!-- Employee records will be added dynamically here -->
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    // Write Your JS Code Here.....
+
+    window.onload = () => {
+        renderEmployeeTable()
+    }
+
+    const EMPLOYEES = [];
+    const LOCAL_STORAGE_KEY = 'employeeDBMS';
+
+    const employeeForm = document.getElementById('employeeForm');
+    const employeeTableBody = document.getElementById('employeeTableBody');
+    const searchInput = document.getElementById('searchInput');
+    const addEMPButton = document.querySelector('#employeeForm button');
+
+    addEMPButton.addEventListener('click', () => {
+
+        const name = document.getElementById('name').value;
+        const age = document.getElementById('age').value;
+        const email = document.getElementById('email').value;
+        const department = document.getElementById('department').value;
+
+        const employee = {
+            id: Date.now(),
+            name,
+            age,
+            email,
+            department
+        };
+
+        EMPLOYEES.push(employee);
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(EMPLOYEES));
+        renderEmployeeTable(EMPLOYEES);
+        employeeForm.reset();
+
+    })
+
+    function renderEmployeeTable(filteredEmployees) {
+
+        let employees;
+        if (Array.isArray(filteredEmployees)) {
+            employees = filteredEmployees;
+        } else {
+            const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+            employees = raw ? JSON.parse(raw) : [];
+        }
+
+        employeeTableBody.innerHTML = '';
+
+        employees.forEach(employee => {
+            const tr = document.createElement('tr');
+            tr.dataset.id = employee.id;
+
+            const tdName = document.createElement('td');
+            tdName.textContent = employee.name;
+
+            const tdAge = document.createElement('td');
+            tdAge.textContent = employee.age;
+
+            const tdEmail = document.createElement('td');
+            tdEmail.textContent = employee.email;
+
+            const tdDept = document.createElement('td');
+            tdDept.textContent = employee.department;
+
+            const tdAction = document.createElement('td');
+
+            const editBtn = document.createElement('button');
+            editBtn.textContent = 'Edit';
+            editBtn.addEventListener('click', () => editEmployee(employee.id));
+
+            const delBtn = document.createElement('button');
+            delBtn.textContent = 'Delete';
+            delBtn.addEventListener('click', () => deleteEmployee(employee.id));
+
+            tdAction.appendChild(editBtn);
+            tdAction.appendChild(document.createTextNode(' '));
+            tdAction.appendChild(delBtn);
+
+            tr.appendChild(tdName);
+            tr.appendChild(tdAge);
+            tr.appendChild(tdEmail);
+            tr.appendChild(tdDept);
+            tr.appendChild(tdAction);
+
+            employeeTableBody.appendChild(tr);
+        });
+
+    }
+
+    function editEmployee(employee) {
+
+        const empData =  localStorage.getItem(LOCAL_STORAGE_KEY)
+        const employees = empData ? JSON.parse(empData) : [];
+
+        const empIndex = employees.findIndex(e => e.id === employee);
+
+        if (empIndex === -1) return;
+
+        const emp = employees[empIndex];
+
+        const newName = prompt('Enter new name:', emp.name);
+        const newAge = prompt('Enter new age:', emp.age);
+        const newEmail = prompt('Enter new email:', emp.email);
+        const newDepartment = prompt('Enter new department:', emp.department);
+
+        if (newName) emp.name = newName;
+        if (newAge) emp.age = newAge;
+        if (newEmail) emp.email = newEmail;
+        if (newDepartment) emp.department = newDepartment;
+
+        employees[empIndex] = emp;
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(employees));
+        renderEmployeeTable();
+
+
+    }
+
+
+    function deleteEmployee(employee) {
+
+        const empData =  localStorage.getItem(LOCAL_STORAGE_KEY)
+        const employees = empData ? JSON.parse(empData) : [];
+
+        const updatedEmployees = employees.filter(e => e.id !== employee);
+
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updatedEmployees));
+        renderEmployeeTable();
+
+
+    }
+
+
+    function searchEmployees() {
+
+        const query = searchInput.value.toLowerCase();
+
+        const empData = localStorage.getItem(LOCAL_STORAGE_KEY)
+        const employees = empData ? JSON.parse(empData) : [];
+
+        const filteredEmployees = employees.filter(emp =>
+            emp.name.toLowerCase().includes(query) ||
+            emp.department.toLowerCase().includes(query)
+        );
+
+        renderEmployeeTable(filteredEmployees);
+
+    }
+
+
+
+
+</script>
+
+</body>
+</html>

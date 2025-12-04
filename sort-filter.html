@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Sortable and Filterable Table</title>
+    <style>
+        .container {
+            max-width: 600px;
+            margin: 20px auto;
+            padding: 20px;
+            background-color: #fff;
+            border-radius: 5px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+
+        h2 {
+            text-align: center;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+
+        th {
+            cursor: pointer;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 10px;
+            font-size: 16px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            box-sizing: border-box;
+        }
+
+        th, td { padding:10px 8px; text-align:left; border-bottom:1px solid #eee; font-size:14px; }
+        th { cursor:pointer; user-select:none; position:relative; color:#333; }
+        th .sort-ind { margin-left:8px; font-size:12px; opacity:.7; }
+        th.asc::after { content:"▲"; position:absolute; right:8px; font-size:11px; color:#2b7cff; }
+        th.desc::after { content:"▼"; position:absolute; right:8px; font-size:11px; color:#2b7cff; }
+        td.price { text-align:right; white-space:nowrap; }
+        @media (max-width:520px) {
+            .controls { flex-direction:column; }
+        }
+        .no-results { padding:12px; text-align:center; color:#666; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h2>Sortable and Filterable Table</h2>
+
+    <div class="controls">
+        <input id="searchInput" type="text" placeholder="Search product name..." aria-label="Search products">
+        <br>
+        <br>
+
+        <label>Filter</label>
+        <select id="categorySelect" aria-label="Filter by category">
+            <option value="all">All categories</option>
+        </select>
+
+        <br>
+        <br>
+
+    </div>
+
+    <table id="dataTable" aria-label="Products table">
+        <thead>
+        <tr>
+            <th data-col="name">Product Name</th>
+            <th data-col="price">Price</th>
+            <th data-col="category">Category</th>
+        </tr>
+        </thead>
+        <tbody id="dataBody"></tbody>
+    </table>
+    <div id="noResults" class="no-results" style="display:none;">No matching products</div>
+</div>
+
+<script>
+        const products = [
+            { name: 'Product A', price: 10.00, category: 'Category 1' },
+            { name: 'Product B', price: 20.00, category: 'Category 2' },
+            { name: 'Product C', price: 15.00, category: 'Category 3' },
+            { name: 'Product D', price: 18.00, category: 'Category 1' },
+            { name: 'Product E', price: 12.00, category: 'Category 4' },
+            { name: 'Product F', price: 16.00, category: 'Category 1' },
+            { name: 'Product G', price: 14.00, category: 'Category 3' },
+            { name: 'Product H', price: 19.00, category: 'Category 1' }
+        ];
+
+        const dataBody = document.getElementById('dataBody');
+        const searchInput = document.getElementById('searchInput');
+        const categorySelect = document.getElementById('categorySelect');
+        const headers = Array.from(document.querySelectorAll('#dataTable thead th'));
+        const noResults = document.getElementById('noResults');
+
+        let sortState = { col: null, asc: true };
+
+        function populateCategories() {
+            const cats = Array.from(new Set(products.map(p => p.category))).sort();
+            cats.forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c;
+                opt.textContent = c;
+                categorySelect.appendChild(opt);
+            });
+        }
+
+        function renderRows(list) {
+            dataBody.innerHTML = '';
+            if (list.length === 0) {
+                noResults.style.display = '';
+            } else {
+                noResults.style.display = 'none';
+                const frag = document.createDocumentFragment();
+                list.forEach(p => {
+                    const tr = document.createElement('tr');
+                    const tdName = document.createElement('td');
+                    tdName.textContent = p.name;
+                    const tdPrice = document.createElement('td');
+                    tdPrice.className = 'price';
+                    tdPrice.textContent = '$' + Number(p.price).toFixed(2);
+                    const tdCat = document.createElement('td');
+                    tdCat.textContent = p.category;
+                    tr.appendChild(tdName);
+                    tr.appendChild(tdPrice);
+                    tr.appendChild(tdCat);
+                    frag.appendChild(tr);
+                });
+                dataBody.appendChild(frag);
+            }
+        }
+
+        function filterSortRender() {
+            const q = (searchInput.value || '').trim().toLowerCase();
+            const cat = categorySelect.value;
+            let filtered = products.filter(p => {
+                const matchesSearch = p.name.toLowerCase().includes(q);
+                const matchesCat = (cat === 'all') || (p.category === cat);
+                return matchesSearch && matchesCat;
+            });
+
+            if (sortState.col) {
+                filtered.sort((a, b) => {
+                    let valA = a[sortState.col];
+                    let valB = b[sortState.col];
+                    if (typeof valA === 'string') valA = valA.toLowerCase();
+                    if (typeof valB === 'string') valB = valB.toLowerCase();
+                    if (valA < valB) return sortState.asc ? -1 : 1;
+                    if (valA > valB) return sortState.asc ? 1 : -1;
+                    return 0;
+                });
+            }
+
+            headers.forEach(h => {
+                h.classList.remove('asc', 'desc');
+                const col = h.dataset.col;
+                if (col === sortState.col) h.classList.add(sortState.asc ? 'asc' : 'desc');
+            });
+
+            renderRows(filtered);
+        }
+
+        headers.forEach(h => {
+            h.addEventListener('click', () => {
+                const col = h.dataset.col;
+                if (!col) return;
+                if (sortState.col === col) {
+                    sortState.asc = !sortState.asc; // toggle
+                } else {
+                    sortState.col = col;
+                    sortState.asc = true;
+                }
+                filterSortRender();
+            });
+        });
+
+        searchInput.addEventListener('input', debounce(filterSortRender, 150));
+        categorySelect.addEventListener('change', filterSortRender);
+
+        function debounce(fn, wait) {
+            let t;
+            return function () {
+                clearTimeout(t);
+                t = setTimeout(() => fn.apply(this, arguments), wait);
+            };
+        }
+
+        populateCategories();
+        filterSortRender();
+
+</script>
+</body>
+</html>
